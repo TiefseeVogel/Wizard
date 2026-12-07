@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wizard Online</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#222;--pnl:#e8e3d6;--ac:#5b3fa0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d1b22;--fg:#eee;--pnl:#2a2832;--ac:#9b86d8}}
+:root[data-theme=dark]{--bg:#1d1b22;--fg:#eee;--pnl:#2a2832;--ac:#9b86d8}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+#app{max-width:760px;margin:0 auto;padding:12px}
+h1{text-align:center;color:var(--ac);margin:8px 0}
+.top{display:flex;justify-content:space-between;padding:8px 10px;background:var(--pnl);border-radius:10px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin:10px 0;background:var(--pnl);border-radius:10px}
+td,th{padding:6px 8px;text-align:center}td:first-child,th:first-child{text-align:left}
+tr.cur{outline:2px solid var(--ac)}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:16px;margin:4px;cursor:pointer}
+button:disabled{opacity:.3;cursor:not-allowed}
+input{padding:9px;font-size:16px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #999}
+.hand,.tr{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}
+.c{width:62px;height:88px;border:3px solid;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;position:relative}
+.c.dis{opacity:.35;cursor:not-allowed}.c.pl{cursor:default}
+.c .cn{position:absolute;top:2px;left:5px;font-size:22px;font-weight:800;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000}
+.c .ce{width:44px;height:44px;margin-top:8px;filter:drop-shadow(0 1px 2px #0008)}
+.c small{position:absolute;bottom:0;left:0;right:0;background:#0006;color:#fff;font-size:10px;text-align:center;padding:2px 0;border-radius:0 0 5px 5px}
+.tr>div{display:flex;flex-direction:column;align-items:center;font-size:13px}
+.box{text-align:center;padding:20px 12px;background:var(--pnl);border-radius:12px;margin:12px 0}
+.tb{display:flex;align-items:center;justify-content:center;gap:14px;color:#fff;border-radius:10px;padding:8px;margin:8px 0;text-align:center;text-shadow:0 1px 3px #000a}.tn{font-size:28px;font-weight:700}
+.code{font-size:40px;letter-spacing:8px;font-weight:800;color:var(--ac)}.err{color:#d33;font-weight:600}
+</style></head><body><div id="app"></div>
+<script>
+const NM={R:'Rot',G:'Grün',B:'Blau',Y:'Gelb'},SC={R:'#d33',G:'#2a9d3f',B:'#2b6fd6',Y:'#d9a400',W:'#7b3fa0',N:'#777'},$=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const BG={R:['#e0643f','#8f2a17'],G:['#5fb36a','#245e2f'],B:['#5b94dc','#234a86'],Y:['#f0c85a','#a8741a'],W:['#a26ad0','#4b2578'],N:['#9a9a9a','#4a4a4a']};
+const EM={Y:'<path d="M8 24a12 12 0 0 1 24 0z"/><path d="M12 25q8 14 16 0z"/><path d="M6 14l5 6M34 14l-5 6"/>',G:'<path d="M20 5C31 12 32 27 20 36 8 27 9 12 20 5z"/><path d="M20 12v22" fill="none"/>',R:'<path d="M3 35L15 11l8 14 4-6 10 16z"/>',B:'<path d="M5 32V14l8 8 7-12 7 12 8-8v18z"/>',W:'<path d="M20 3L11 29h18z"/><ellipse cx="20" cy="30" rx="15" ry="4"/><path d="M20 12l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z" fill="#ffd54a"/>',N:'<path d="M5 30L9 9l8 12 3-14 3 14 8-12 4 21z"/><circle cx="9" cy="9" r="2.5"/><circle cx="20" cy="7" r="2.5"/><circle cx="31" cy="9" r="2.5"/>'};
+/* ===== HIER DEINE FIREBASE-DATEN EINTRAGEN (Projekteinstellungen > Deine Apps > Web-App) ===== */
+const FB={apiKey:"HIER_API_KEY",authDomain:"HIER.firebaseapp.com",databaseURL:"https://wizard-5e890-default-rtdb.europe-west1.firebasedatabase.app/",projectId:"HIER",appId:"HIER_APP_ID"};
+/* ===== Ende der Einstellungen ===== */
+function mkDB(D,db){return{doc:p=>{const r=D.ref(db,p),w=s=>({exists:s.exists(),data:()=>s.val()});return{
+get:async()=>w(await D.get(r)),set:o=>D.set(r,o),update:o=>D.update(r,o),onSnapshot:(f,e)=>D.onValue(r,s=>f(w(s)),e)}}}}
+let G=null,DB=null,ref=null,un=null,code='',seat=-1,L={},busy=0,pend=0,err='',nmv='',cdv='';
+const M=()=>G?G.ids.indexOf(seat):-1,nm=i=>esc(G.n[i]);
+function cardEl(c,i,mode){const t=c.s=='W'?'Z':c.s=='N'?'N':c.v,cl=mode=='p'?'c pl':'c'+(mode?'':' dis');
+return `<div class="${cl}" style="background:linear-gradient(160deg,${BG[c.s][0]},${BG[c.s][1]});border-color:#fff8${G&&c.s==G.trump?';box-shadow:0 0 0 3px gold':''}" ${mode===true?`onclick="play(${i})"`:''}><span class=cn>${t}</span><svg class=ce viewBox="0 0 40 40" fill="#fff" stroke="#0007" stroke-width="1.2">${EM[c.s]}</svg><small>${c.s=='W'?'Zauberer':c.s=='N'?'Narr':NM[c.s]}</small></div>`}
+/* ---- Verbindung ---- */
+function save(){try{localStorage.setItem('wz',JSON.stringify({code,seat}))}catch(e){}}
+function sub(c,s){code=c;seat=s;save();err='';ref=DB.doc('games/'+c);
+un=ref.onSnapshot(sn=>{if(!sn.exists){err='Spiel nicht gefunden';draw();return}const d=sn.data();L=d;G=d.s?JSON.parse(d.s):null;draw()},e=>{err='Verbindungsfehler: '+(e.message||e.code);draw()})}
+function leave(){if(un)un();un=null;ref=null;G=null;code='';seat=-1;err='';try{localStorage.removeItem('wz')}catch(e){}draw()}
+async function create(){nmv=$('nm').value.trim();const c=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*24|0]).join('');
+try{await DB.doc('games/'+c).set({p0:nmv||'Spieler 1'});sub(c,0)}catch(e){err='Erstellen fehlgeschlagen: '+(e.message||e.code);draw()}}
+async function join(){nmv=$('nm').value.trim();cdv=$('cd').value.trim().toUpperCase();if(!cdv)return;
+try{const r=DB.doc('games/'+cdv),sn=await r.get();if(!sn.exists){err='Code nicht gefunden';return draw()}const d=sn.data();
+if(d.s){err='Das Spiel läuft schon';return draw()}let i=0;while(i<6&&d['p'+i]!==undefined)i++;if(i>5){err='Spiel ist voll';return draw()}
+await r.update({['p'+i]:nmv||'Spieler '+(i+1)});sub(cdv,i)}catch(e){err='Beitritt fehlgeschlagen: '+(e.message||e.code);draw()}}
+function push(){if(!G||!ref)return;if(busy){pend=1;return}busy=1;
+ref.set({s:JSON.stringify(G)}).catch(e=>{err='Schreibfehler: '+(e.message||e.code);draw()}).finally(()=>{busy=0;if(pend){pend=0;push()}})}
+function render(){draw();push()}
+/* ---- Spiellogik ---- */
+function start(){const ids=[0,1,2,3,4,5].filter(i=>L['p'+i]!==undefined),N=ids.length;if(N<3)return;
+G={n:ids.map(i=>L['p'+i]),ids,N,R:60/N,sc:Array(N).fill(0),r:0,dealer:-1};next()}
+function next(){G.r++;if(G.r>G.R){G.ph='end';return render()}
+G.dealer=(G.dealer+1)%G.N;let d=[];
+for(const s of 'RGBY')for(let v=1;v<=13;v++)d.push({s,v});
+for(let i=0;i<4;i++)d.push({s:'W',v:14},{s:'N',v:0});
+for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
+const r=G.r,o={R:0,G:1,B:2,Y:3,W:4,N:5};
+G.hands=Array.from({length:G.N},(_,p)=>d.slice(p*r,p*r+r).sort((x,y)=>o[x.s]-o[y.s]||x.v-y.v));
+G.tc=d[G.N*r]||null;G.trump=G.tc&&!'WN'.includes(G.tc.s)?G.tc.s:null;
+G.bids=Array(G.N).fill(null);G.won=Array(G.N).fill(0);G.trick=[];G.lead=(G.dealer+1)%G.N;
+if(G.tc&&G.tc.s=='W'){G.ph='pick';G.turn=G.dealer}else{G.ph='bid';G.turn=G.lead}
+render()}
+function pick(s){if(G.turn!=M())return;G.trump=s;G.ph='bid';G.turn=G.lead;render()}
+function bid(b){if(G.turn!=M())return;G.bids[G.turn]=b;if(G.bids.every(x=>x!=null)){G.ph='play';G.turn=G.lead;G.trick=[]}else G.turn=(G.turn+1)%G.N;render()}
+function led(){for(const t of G.trick){if(t.c.s=='N')continue;return t.c.s=='W'?null:t.c.s}return null}
+function ok(p,c){const l=led();return !l||'WN'.includes(c.s)||c.s==l||!G.hands[p].some(x=>x.s==l)}
+function play(i){const p=G.turn;if(G.ph!='play'||p!=M())return;const c=G.hands[p][i];if(!ok(p,c))return;G.hands[p].splice(i,1);G.trick.push({p,c});
+if(G.trick.length==G.N){G.w=win();G.ph='td'}else G.turn=(p+1)%G.N;render()}
+function win(){const t=G.trick,best=a=>a.reduce((x,y)=>y.c.v>x.c.v?y:x).p,w=t.find(x=>x.c.s=='W');if(w)return w.p;
+if(G.trump){const tr=t.filter(x=>x.c.s==G.trump);if(tr.length)return best(tr)}
+const l=led();if(l)return best(t.filter(x=>x.c.s==l));return t[0].p}
+function cont(){if(G.w!=M())return;G.won[G.w]++;
+if(!G.hands[0].length){G.rows=G.n.map((_,p)=>{const d=Math.abs(G.bids[p]-G.won[p]),pt=d?-10*d:20+10*G.won[p];G.sc[p]+=pt;return pt});G.ph='re'}
+else{G.trick=[];G.turn=G.w;G.ph='play'}render()}
+/* ---- Anzeige ---- */
+function draw(){const a=$('app'),E=err?`<p class=err>${esc(err)}</p>`:'';
+if(!DB){a.innerHTML='<h1>🧙 Wizard Online</h1><div class=box>Verbinde mit dem Spielserver…</div>'+E;return}
+if(!ref){a.innerHTML=`<h1>🧙 Wizard Online</h1><div class=box><p>Jeder spielt auf seinem eigenen Gerät (3–6 Spieler).</p><input id=nm placeholder="Dein Name" value="${esc(nmv)}"><button onclick="create()">Neues Spiel erstellen</button><hr><input id=cd placeholder="Spiel-Code" maxlength=4 value="${esc(cdv)}" style="text-transform:uppercase"><button onclick="join()">Beitreten</button>${E}</div>
+<div class=box style="text-align:left;font-size:14px"><b>Kurzregeln:</b> 60 Karten, 3: 20 / 4: 15 / 5: 12 / 6: 10 Runden. Stiche ansagen (Summe aller Ansagen darf nie die Rundenzahl ergeben). Farbe bedienen, Zauberer (Z) gewinnt immer, Narr (N) nie. Richtig: 20 + 10 pro Stich, sonst −10 pro Abweichung.</div>`;return}
+if(!G){const ps=[0,1,2,3,4,5].filter(i=>L['p'+i]!==undefined);
+a.innerHTML=`<h1>🧙 Lobby</h1><div class=box>Spiel-Code teilen:<div class=code>${esc(code)}</div>${ps.map(i=>`<p>${i==seat?'👉 ':''}${esc(L['p'+i])}${i==0?' (Host)':''}</p>`).join('')}${seat==0?`<button ${ps.length<3?'disabled':''} onclick="start()">Spiel starten (${ps.length} Spieler)</button>${ps.length<3?'<br><small>Mindestens 3 Spieler nötig</small>':''}`:'<p>Warte, bis der Host startet…</p>'}<br><button style="background:#777" onclick="leave()">Verlassen</button>${E}</div>`;return}
+const g=G,me=M();
+if(g.ph=='end'){const o=g.n.map((n,i)=>[esc(n),g.sc[i]]).sort((x,y)=>y[1]-x[1]);
+a.innerHTML=`<h1>🏆 Endergebnis</h1><div class=box>${o.map((x,i)=>`<p style="font-size:${i?18:24}px">${i+1}. ${x[0]}: <b>${x[1]}</b></p>`).join('')}<button onclick="leave()">Zur Startseite</button></div>`;return}
+const T=g.turn,act=['pick','bid','play'].includes(g.ph),mine=act&&T==me;
+let h=`<div class=top><b>Runde ${g.r}/${g.R}</b><span>Code ${esc(code)}</span></div><div class=tb style="background:${g.trump?SC[g.trump]:'#555'}">${g.tc?`<div>${cardEl(g.tc,0,'p')}</div>`:''}<div><small>TRUMPF</small><div class=tn>${g.trump?'★ '+NM[g.trump]+' ★':g.tc&&g.tc.s=='W'?'Wird gewählt…':'Kein Trumpf'}</div></div></div>`;
+h+=`<div class=tw><table><tr><th>Spieler</th><th>Ansage</th><th>Stiche</th><th>Punkte</th></tr>${g.n.map((n,i)=>`<tr class="${act&&i==T?'cur':''}"><td>${nm(i)}${i==me?' (du)':''}${i==g.dealer?' 🃏':''}</td><td>${g.bids[i]??'–'}</td><td>${g.won[i]}</td><td>${g.sc[i]}</td></tr>`).join('')}</table></div>`;
+if(g.trick.length)h+=`<div class=tr>${g.trick.map(t=>`<div>${cardEl(t.c,0,'p')}<small>${nm(t.p)}</small></div>`).join('')}</div>`;
+if(g.ph=='re')h+=`<div class=box><b>Rundenergebnis</b>${g.n.map((n,i)=>`<p>${nm(i)}: Ansage ${g.bids[i]}, Stiche ${g.won[i]} → <b>${g.rows[i]>0?'+':''}${g.rows[i]}</b></p>`).join('')}${seat==0?`<button onclick="next()">${g.r<g.R?'Nächste Runde':'Endergebnis'}</button>`:'<p>Warte auf den Host…</p>'}</div>`;
+else if(g.ph=='td')h+=`<div class=box><b>${nm(g.w)} gewinnt den Stich!</b><br>${g.w==me?'<button onclick="cont()">Weiter</button>':'<small>Warte auf '+nm(g.w)+'…</small>'}</div>`;
+else if(act&&!mine)h+=`<div class=box>${nm(T)} ${g.ph=='pick'?'wählt die Trumpffarbe':g.ph=='bid'?'sagt an':'spielt eine Karte'}…</div>`;
+else if(g.ph=='pick')h+=`<div class=box><b>Wähle die Trumpffarbe (Zauberer aufgedeckt):</b><br>${'RGBY'.split('').map(s=>`<button style="background:${SC[s]}" onclick="pick('${s}')">${NM[s]}</button>`).join('')}</div>`;
+else if(g.ph=='bid'){const last=g.bids.filter(x=>x!=null).length==g.N-1,f=last?g.r-g.bids.reduce((s,x)=>s+(x||0),0):-1;
+h+=`<div class=box><b>Wie viele Stiche machst du?</b><br>${Array.from({length:g.r+1},(_,i)=>`<button ${i==f?'disabled':''} onclick="bid(${i})">${i}</button>`).join('')}${f>=0?`<p style="font-size:13px">Die Ansagen dürfen zusammen nicht ${g.r} ergeben – die ${f} ist gesperrt.</p>`:''}</div>`}
+else if(g.ph=='play')h+=`<p style="text-align:center"><b>Du bist dran – spiele eine Karte:</b></p>`;
+if(me>=0)h+=`<div class=hand>${g.hands[me].map((c,i)=>cardEl(c,i,mine&&g.ph=='play'?ok(me,c):'p')).join('')}</div>`;
+else h+='<p style="text-align:center">Du schaust nur zu.</p>';
+a.innerHTML=h+(err?`<p class=err>${esc(err)}</p>`:'')}
+draw();
+(async()=>{try{if(FB.apiKey.startsWith('HIER')){err='Firebase-Zugangsdaten fehlen noch in der Datei (Block firebaseConfig am Anfang des Skripts).';draw();return}
+const V='10.12.2',A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),D=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
+DB=mkDB(D,D.getDatabase(A.initializeApp(FB)));
+try{const s=JSON.parse(localStorage.getItem('wz')||'null');if(s&&s.code)sub(s.code,s.seat)}catch(e){}draw()}catch(e){err='Verbindung fehlgeschlagen: '+(e.message||e);draw()}})();
+</script></body></html>
