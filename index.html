@@ -33,7 +33,7 @@ const NM={R:'Rot',G:'Grün',B:'Blau',Y:'Gelb'},SC={R:'#d33',G:'#2a9d3f',B:'#2b6f
 const BG={R:['#e0643f','#8f2a17'],G:['#5fb36a','#245e2f'],B:['#5b94dc','#234a86'],Y:['#f0c85a','#a8741a'],W:['#a26ad0','#4b2578'],N:['#9a9a9a','#4a4a4a']};
 const EM={Y:'<path d="M8 24a12 12 0 0 1 24 0z"/><path d="M12 25q8 14 16 0z"/><path d="M6 14l5 6M34 14l-5 6"/>',G:'<path d="M20 5C31 12 32 27 20 36 8 27 9 12 20 5z"/><path d="M20 12v22" fill="none"/>',R:'<path d="M3 35L15 11l8 14 4-6 10 16z"/>',B:'<path d="M5 32V14l8 8 7-12 7 12 8-8v18z"/>',W:'<path d="M20 3L11 29h18z"/><ellipse cx="20" cy="30" rx="15" ry="4"/><path d="M20 12l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z" fill="#ffd54a"/>',N:'<path d="M5 30L9 9l8 12 3-14 3 14 8-12 4 21z"/><circle cx="9" cy="9" r="2.5"/><circle cx="20" cy="7" r="2.5"/><circle cx="31" cy="9" r="2.5"/>'};
 /* ===== HIER DEINE FIREBASE-DATEN EINTRAGEN (Projekteinstellungen > Deine Apps > Web-App) ===== */
-const FB={apiKey:"HIER_API_KEY",authDomain:"HIER.firebaseapp.com",databaseURL:"https://wizard-5e890-default-rtdb.europe-west1.firebasedatabase.app/",projectId:"HIER",appId:"HIER_APP_ID"};
+const FB={apiKey:"AIzaSyCTPP35hZD0KXeJ66-8mlZsAjPOPCiguEE",authDomain:"wizard-5e890.firebaseapp.com",databaseURL:"https://wizard-5e890-default-rtdb.europe-west1.firebasedatabase.app",projectId:"wizard-5e890",appId:"1:334159046257:web:c4497715117fed00b7ddd0"};
 /* ===== Ende der Einstellungen ===== */
 function mkDB(D,db){return{doc:p=>{const r=D.ref(db,p),w=s=>({exists:s.exists(),data:()=>s.val()});return{
 get:async()=>w(await D.get(r)),set:o=>D.set(r,o),update:o=>D.update(r,o),onSnapshot:(f,e)=>D.onValue(r,s=>f(w(s)),e)}}}}
