@@ -51,8 +51,8 @@ function hostInit(){G={ph:'lobby',pl:[{name:myName,hand:[],score:0,conn:null,uno
 const n=()=>G.pl.length;
 const nx=(i,s=1)=>((i+G.dir*s)%n()+n())%n();
 const lg=m=>{G.log.push(m);if(G.log.length>8)G.log.shift()};
-const top=()=>G.disc[G.disc.length-1];
-const ok=c=>c.c==='k'||c.c===G.col||c.v===top().v;
+const topCard=()=>G.disc[G.disc.length-1];
+const ok=c=>c.c==='k'||c.c===G.col||c.v===topCard().v;
 function drw(i,k){const p=G.pl[i];for(let j=0;j<k;j++){if(!G.deck.length){const t=G.disc.pop();G.deck=shuffle(G.disc);G.disc=[t];if(!G.deck.length)break}p.hand.push(G.deck.pop())}p.uno=false}
 function desc(c){return c.c==='k'?(c.v==='W'?'Farbwahlkarte':'Farbwahl +4'):CN[c.c]+' '+({S:'Aussetzen',R:'Richtungswechsel',D:'+2'}[c.v]||c.v)}
 function startRound(){
@@ -113,7 +113,7 @@ function act(i,m){
   }
 }
 function mkView(i){return{ph:G.ph,me:i,hand:G.pl[i].hand,pl:G.pl.map(p=>({name:p.name,n:p.hand.length,score:p.score,gone:p.gone,uno:p.uno})),
-  top:G.disc.length?top():null,col:G.col,cur:G.cur,dir:G.dir,drawn:G.drawn,pend:G.pend&&{from:G.pend.from,to:G.pend.to},vuln:G.vuln,log:G.log,win:G.win,over:G.over,code,deck:G.deck.length}}
+  top:G.disc.length?topCard():null,col:G.col,cur:G.cur,dir:G.dir,drawn:G.drawn,pend:G.pend&&{from:G.pend.from,to:G.pend.to},vuln:G.vuln,log:G.log,win:G.win,over:G.over,code,deck:G.deck.length}}
 function bcast(){G.pl.forEach((p,i)=>{const v=mkView(i);if(i===0){view=v;render()}else if(p.conn&&p.conn.open)p.conn.send({t:'st',v})});auto()}
 function auto(){
   if(G.ph==='lobby'||G.ph==='end')return;const p=G.pl[G.cur];if(!p||!p.gone)return;
