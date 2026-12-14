@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku</title>
+<style>
+:root{
+  --size:min(94vw,520px);
+  --bg:#e6ebf0;
+  --panel:#f8fafc;
+  --ink:#16222e;
+  --muted:#5b6a78;
+  --line:#b4c0cb;
+  --line-strong:#16222e;
+  --peer:#dde8f1;
+  --same:#f1dc95;
+  --sel:#b7d4ec;
+  --accent:#23669b;
+  --hint:#1d7a56;
+  --err:#b3261e;
+  --err-bg:#f6cfc8;
+  --btn:#ffffff;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#10161c;
+    --panel:#19222b;
+    --ink:#e7eef5;
+    --muted:#94a3b1;
+    --line:#364452;
+    --line-strong:#c9d5e0;
+    --peer:#202d39;
+    --same:#5b4b1b;
+    --sel:#2b5071;
+    --accent:#7fbbee;
+    --hint:#72d6a9;
+    --err:#ff8f84;
+    --err-bg:#5a2622;
+    --btn:#212c37;
+  }
+}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{
+  margin:0;min-height:100vh;display:flex;justify-content:center;
+  padding:16px 0 40px;background:var(--bg);color:var(--ink);
+  font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+main{width:var(--size);display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:baseline;justify-content:space-between}
+h1{margin:0;font-size:1.9rem;font-weight:800;letter-spacing:-.02em}
+.timer{font-variant-numeric:tabular-nums;font-size:1.25rem;color:var(--muted)}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.bar label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:.95rem}
+select,button{font:inherit;color:inherit}
+select{
+  padding:8px 10px;border-radius:8px;border:1px solid var(--line);
+  background:var(--btn);
+}
+button{
+  border:1px solid var(--line);background:var(--btn);border-radius:8px;
+  padding:9px 12px;cursor:pointer;
+}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+@media (prefers-color-scheme:dark){button.primary{color:#0b1520}}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme:dark){button[aria-pressed="true"]{color:#0b1520}}
+
+.boardwrap{position:relative}
+#board{
+  display:grid;grid-template-columns:repeat(9,1fr);
+  width:var(--size);aspect-ratio:1;
+  background:var(--panel);border:3px solid var(--line-strong);border-radius:6px;
+  overflow:hidden;
+}
+.cell{
+  --cell:calc(var(--size) / 9);
+  position:relative;padding:0;margin:0;border-radius:0;
+  border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+  background:transparent;
+  display:flex;align-items:center;justify-content:center;
+  font-size:calc(var(--cell) * .58);line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+.cell.br{border-right:3px solid var(--line-strong)}
+.cell.bb{border-bottom:3px solid var(--line-strong)}
+.cell:nth-child(9n){border-right:0}
+.cell:nth-child(n+73){border-bottom:0}
+.cell.peer{background:var(--peer)}
+.cell.same{background:var(--same)}
+.cell.sel{background:var(--sel)}
+.cell.given{font-weight:700;color:var(--ink)}
+.cell.user{font-weight:500;color:var(--accent)}
+.cell.hint{font-weight:700;color:var(--hint)}
+.cell.conflict{color:var(--err)}
+.cell.wrong{background:var(--err-bg);color:var(--err)}
+.cell:focus-visible{outline:3px solid var(--accent);outline-offset:-3px;z-index:1}
+.notes{
+  display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+  width:100%;height:100%;padding:2px;
+  font-size:calc(var(--size) / 9 * .24);color:var(--muted);font-weight:500;
+}
+.notes span{display:flex;align-items:center;justify-content:center}
+
+.win{
+  position:absolute;inset:0;display:grid;place-content:center;gap:14px;text-align:center;
+  background:color-mix(in srgb,var(--panel) 94%,transparent);border-radius:6px;padding:20px;
+}
+.win[hidden]{display:none}
+.win h2{margin:0;font-size:1.8rem}
+.win p{margin:0;color:var(--muted)}
+
+#status{margin:0;min-height:1.4em;color:var(--muted);font-size:.95rem}
+#status.bad{color:var(--err)}
+#status.good{color:var(--hint)}
+
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px}
+.pad button{
+  padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  font-size:1.4rem;font-weight:600;line-height:1;
+}
+.pad small{font-size:.68rem;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.keys{margin:0;color:var(--muted);font-size:.85rem;line-height:1.5}
+@media (prefers-reduced-motion:no-preference){
+  button{transition:border-color .12s,background-color .12s}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sudoku</h1>
+    <div class="timer" id="timer">00:00</div>
+  </header>
+
+  <div class="bar">
+    <label>Schwierigkeit
+      <select id="diff">
+        <option value="easy">Leicht</option>
+        <option value="medium">Mittel</option>
+        <option value="hard">Schwer</option>
+      </select>
+    </label>
+    <button id="new" class="primary" type="button">Neues Spiel</button>
+  </div>
+
+  <div class="boardwrap">
+    <div id="board" role="grid" aria-label="Sudoku-Spielfeld"></div>
+    <div class="win" id="win" hidden>
+      <h2>Geschafft!</h2>
+      <p id="winText"></p>
+      <button id="winNew" class="primary" type="button">Neues Spiel</button>
+    </div>
+  </div>
+
+  <p id="status" role="status"></p>
+
+  <div class="actions">
+    <button id="undo" type="button">Rückgängig</button>
+    <button id="erase" type="button">Löschen</button>
+    <button id="notes" type="button" aria-pressed="false">Notizen: aus</button>
+    <button id="hint" type="button">Tipp</button>
+    <button id="check" type="button">Prüfen</button>
+  </div>
+
+  <div class="pad" id="pad"></div>
+
+  <p class="keys">Tastatur: Pfeiltasten bewegen, 1 bis 9 setzen eine Zahl, Entf löscht, N schaltet Notizen um, H gibt einen Tipp, Strg+Z macht rückgängig.</p>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- Grundlagen ---------- */
+const R = [], C = [], B = [], PEERS = [];
+for (let i = 0; i < 81; i++) {
+  R[i] = Math.floor(i / 9);
+  C[i] = i % 9;
+  B[i] = Math.floor(R[i] / 3) * 3 + Math.floor(C[i] / 3);
+}
+for (let i = 0; i < 81; i++) {
+  const s = [];
+  for (let j = 0; j < 81; j++) {
+    if (j !== i && (R[j] === R[i] || C[j] === C[i] || B[j] === B[i])) s.push(j);
+  }
+  PEERS[i] = s;
+}
+const popcount = m => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
+const shuffle = a => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+/* ---------- Löser und Generator ---------- */
+function solve(puz, limit, randomize) {
+  const g = puz.slice();
+  const rows = Array(9).fill(0), cols = Array(9).fill(0), boxes = Array(9).fill(0);
+  for (let i = 0; i < 81; i++) {
+    if (g[i]) {
+      const bit = 1 << g[i];
+      rows[R[i]] |= bit; cols[C[i]] |= bit; boxes[B[i]] |= bit;
+    }
+  }
+  let count = 0, solution = null;
+  const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+  function rec() {
+    let best = -1, bestAvail = 0, bestN = 10;
+    for (let i = 0; i < 81; i++) {
+      if (g[i]) continue;
+      const avail = ~(rows[R[i]] | cols[C[i]] | boxes[B[i]]) & 0x3FE;
+      const n = popcount(avail);
+      if (n < bestN) {
+        bestN = n; best = i; bestAvail = avail;
+        if (n <= 1) break;
+      }
+    }
+    if (best < 0) {
+      if (!solution) solution = g.slice();
+      count++;
+      return count >= limit;
+    }
+    if (bestN === 0) return false;
+    const order = randomize ? shuffle(digits.slice()) : digits;
+    for (const d of order) {
+      const bit = 1 << d;
+      if (!(bestAvail & bit)) continue;
+      g[best] = d;
+      rows[R[best]] |= bit; cols[C[best]] |= bit; boxes[B[best]] |= bit;
+      const stop = rec();
+      g[best] = 0;
+      rows[R[best]] &= ~bit; cols[C[best]] &= ~bit; boxes[B[best]] &= ~bit;
+      if (stop) return true;
+    }
+    return false;
+  }
+  rec();
+  return { count, solution };
+}
+
+const CLUES = { easy: 40, medium: 32, hard: 26 };
+const LABELS = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' };
+
+function generate(diff) {
+  const solution = solve(Array(81).fill(0), 1, true).solution;
+  const puzzle = solution.slice();
+  const target = CLUES[diff];
+  let clues = 81;
+  for (const i of shuffle([...Array(81).keys()])) {
+    if (clues <= target) break;
+    const keep = puzzle[i];
+    puzzle[i] = 0;
+    if (solve(puzzle, 2, false).count !== 1) puzzle[i] = keep;
+    else clues--;
+  }
+  return { puzzle, solution };
+}
+
+/* ---------- Zustand ---------- */
+const STORAGE_KEY = 'sudoku-v1';
+let S = null;            // Spielstand
+let sel = -1;            // markierte Zelle
+let noteMode = false;
+let checking = false;
+let history = [];
+
+const fixed = i => S.puzzle[i] !== 0 || S.hinted[i] === 1;
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (e) { /* Speicher nicht verfügbar */ }
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const ok = a => Array.isArray(a) && a.length === 81;
+    if (s && ok(s.puzzle) && ok(s.solution) && ok(s.values) && ok(s.notes) && ok(s.hinted) && CLUES[s.diff]) return s;
+  } catch (e) { /* ignorieren */ }
+  return null;
+}
+
+/* ---------- Oberfläche aufbauen ---------- */
+const $ = id => document.getElementById(id);
+const boardEl = $('board');
+const cells = [];
+const baseClass = [];
+for (let i = 0; i < 81; i++) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.i = i;
+  b.setAttribute('role', 'gridcell');
+  baseClass[i] = 'cell' + (C[i] % 3 === 2 && C[i] !== 8 ? ' br' : '') + (R[i] % 3 === 2 && R[i] !== 8 ? ' bb' : '');
+  b.className = baseClass[i];
+  boardEl.appendChild(b);
+  cells.push(b);
+}
+boardEl.addEventListener('click', e => {
+  const b = e.target.closest('.cell');
+  if (b) select(+b.dataset.i, false);
+});
+
+const padEl = $('pad');
+const padBtns = [];
+for (let d = 1; d <= 9; d++) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.innerHTML = `${d}<small></small>`;
+  b.setAttribute('aria-label', `Zahl ${d} eintragen`);
+  b.addEventListener('click', () => enter(d));
+  padEl.appendChild(b);
+  padBtns.push(b);
+}
+
+/* ---------- Aktionen ---------- */
+function select(i, focus) {
+  sel = i;
+  render();
+  if (focus) cells[i].focus();
+}
+
+function pushHistory() {
+  history.push({ v: S.values.slice(), n: S.notes.slice() });
+  if (history.length > 300) history.shift();
+}
+
+function afterChange() {
+  if (S.values.every((v, i) => v === S.solution[i])) S.won = true;
+  save();
+  render();
+}
+
+function enter(d) {
+  if (!S || S.won || sel < 0 || fixed(sel)) return;
+  checking = false;
+  if (noteMode) {
+    if (S.values[sel]) return;
+    pushHistory();
+    S.notes[sel] ^= (1 << d);
+  } else {
+    if (S.values[sel] === d) return;
+    pushHistory();
+    S.values[sel] = d;
+    S.notes[sel] = 0;
+    for (const p of PEERS[sel]) S.notes[p] &= ~(1 << d);
+  }
+  afterChange();
+}
+
+function erase() {
+  if (!S || S.won || sel < 0 || fixed(sel)) return;
+  if (!S.values[sel] && !S.notes[sel]) return;
+  checking = false;
+  pushHistory();
+  S.values[sel] = 0;
+  S.notes[sel] = 0;
+  afterChange();
+}
+
+function undo() {
+  if (!S || S.won || !history.length) return;
+  const h = history.pop();
+  S.values = h.v;
+  S.notes = h.n;
+  checking = false;
+  save();
+  render();
+}
+
+function hint() {
+  if (!S || S.won) return;
+  let t = -1;
+  if (sel >= 0 && !fixed(sel) && S.values[sel] !== S.solution[sel]) {
+    t = sel;
+  } else {
+    const open = [];
+    for (let i = 0; i < 81; i++) if (!fixed(i) && S.values[i] !== S.solution[i]) open.push(i);
+    if (!open.length) return;
+    t = open[Math.floor(Math.random() * open.length)];
+  }
+  pushHistory();
+  checking = false;
+  const d = S.solution[t];
+  S.values[t] = d;
+  S.notes[t] = 0;
+  S.hinted[t] = 1;
+  S.hints++;
+  for (const p of PEERS[t]) S.notes[p] &= ~(1 << d);
+  sel = t;
+  afterChange();
+}
+
+function check() {
+  if (!S || S.won) return;
+  checking = true;
+  render();
+}
+
+function toggleNotes() {
+  noteMode = !noteMode;
+  render();
+}
+
+function hasProgress() {
+  return S && !S.won && S.values.some((v, i) => v !== S.puzzle[i]);
+}
+
+function newGame() {
+  if (hasProgress() && !confirm('Das laufende Spiel verwerfen und ein neues starten?')) return;
+  const diff = $('diff').value;
+  const btns = [$('new'), $('winNew')];
+  btns.forEach(b => { b.disabled = true; });
+  $('status').textContent = 'Neues Rätsel wird erzeugt …';
+  $('status').className = '';
+  setTimeout(() => {
+    const { puzzle, solution } = generate(diff);
+    S = {
+      puzzle, solution,
+      values: puzzle.slice(),
+      notes: Array(81).fill(0),
+      hinted: Array(81).fill(0),
+      diff, elapsed: 0, hints: 0, won: false
+    };
+    sel = -1; checking = false; history = [];
+    save();
+    btns.forEach(b => { b.disabled = false; });
+    render();
+  }, 30);
+}
+
+/* ---------- Anzeige ---------- */
+function fmt(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${m}:${s}` : `${m}:${s}`;
+}
+
+function conflictSet() {
+  const bad = new Set();
+  for (let i = 0; i < 81; i++) {
+    const v = S.values[i];
+    if (!v) continue;
+    for (const p of PEERS[i]) {
+      if (S.values[p] === v) { bad.add(i); break; }
+    }
+  }
+  return bad;
+}
+
+function render() {
+  if (!S) return;
+  const selVal = sel >= 0 ? S.values[sel] : 0;
+  const bad = conflictSet();
+  const counts = Array(10).fill(0);
+
+  for (let i = 0; i < 81; i++) {
+    const el = cells[i];
+    const v = S.values[i];
+    counts[v]++;
+    let cls = baseClass[i];
+    if (sel >= 0) {
+      if (i === sel) cls += ' sel';
+      else if (selVal && v === selVal) cls += ' same';
+      else if (R[i] === R[sel] || C[i] === C[sel] || B[i] === B[sel]) cls += ' peer';
+    }
+    if (S.puzzle[i]) cls += ' given';
+    else if (S.hinted[i]) cls += ' hint';
+    else if (v) cls += ' user';
+    if (v && bad.has(i)) cls += ' conflict';
+    if (checking && v && !fixed(i) && v !== S.solution[i]) cls += ' wrong';
+    el.className = cls;
+
+    const key = v ? 'v' + v : 'n' + S.notes[i];
+    if (el._k !== key) {
+      el._k = key;
+      if (v) {
+        el.textContent = v;
+      } else if (S.notes[i]) {
+        let html = '<div class="notes">';
+        for (let d = 1; d <= 9; d++) html += `<span>${S.notes[i] & (1 << d) ? d : ''}</span>`;
+        el.innerHTML = html + '</div>';
+      } else {
+        el.textContent = '';
+      }
+    }
+    el.setAttribute('aria-label',
+      `Zeile ${R[i] + 1}, Spalte ${C[i] + 1}, ` +
+      (v ? `Zahl ${v}` : 'leer') + (S.puzzle[i] ? ', vorgegeben' : ''));
+  }
+
+  padBtns.forEach((b, k) => {
+    const d = k + 1;
+    b.querySelector('small').textContent = Math.max(0, 9 - counts[d]);
+    b.disabled = S.won || counts[d] >= 9;
+  });
+
+  $('diff').value = S.diff;
+  $('timer').textContent = fmt(S.elapsed);
+  const nb = $('notes');
+  nb.setAttribute('aria-pressed', String(noteMode));
+  nb.textContent = noteMode ? 'Notizen: an' : 'Notizen: aus';
+  $('undo').disabled = S.won || !history.length;
+
+  const st = $('status');
+  st.className = '';
+  if (S.won) {
+    st.textContent = 'Das Rätsel ist gelöst.';
+    st.className = 'good';
+  } else if (checking) {
+    const wrong = S.values.reduce((n, v, i) => n + (v && !fixed(i) && v !== S.solution[i] ? 1 : 0), 0);
+    if (wrong) {
+      st.textContent = `${wrong} ${wrong === 1 ? 'Feld ist' : 'Felder sind'} falsch und rot markiert.`;
+      st.className = 'bad';
+    } else {
+      st.textContent = 'Bisher ist alles richtig.';
+      st.className = 'good';
+    }
+  } else {
+    const filled = S.values.filter(Boolean).length;
+    st.textContent = `${LABELS[S.diff]}: ${filled} von 81 Feldern gefüllt.`;
+  }
+
+  $('win').hidden = !S.won;
+  if (S.won) {
+    $('winText').textContent = `Zeit: ${fmt(S.elapsed)}` +
+      (S.hints ? `, ${S.hints} ${S.hints === 1 ? 'Tipp' : 'Tipps'} genutzt.` : ', ohne Tipps.');
+  }
+}
+
+/* ---------- Ereignisse ---------- */
+$('new').addEventListener('click', newGame);
+$('winNew').addEventListener('click', newGame);
+$('undo').addEventListener('click', undo);
+$('erase').addEventListener('click', erase);
+$('notes').addEventListener('click', toggleNotes);
+$('hint').addEventListener('click', hint);
+$('check').addEventListener('click', check);
+
+document.addEventListener('keydown', e => {
+  if (!S || e.target.tagName === 'SELECT' || e.altKey) return;
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    return;
+  }
+  if (/^[1-9]$/.test(e.key)) { enter(+e.key); return; }
+  if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+    e.preventDefault(); erase(); return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === 'n') { toggleNotes(); return; }
+  if (k === 'h') { hint(); return; }
+  const moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  if (moves[e.key]) {
+    e.preventDefault();
+    if (sel < 0) { select(40, true); return; }
+    const [dr, dc] = moves[e.key];
+    const r = Math.min(8, Math.max(0, R[sel] + dr));
+    const c = Math.min(8, Math.max(0, C[sel] + dc));
+    select(r * 9 + c, true);
+  }
+});
+
+setInterval(() => {
+  if (S && !S.won && !document.hidden) {
+    S.elapsed++;
+    $('timer').textContent = fmt(S.elapsed);
+    if (S.elapsed % 10 === 0) save();
+  }
+}, 1000);
+window.addEventListener('pagehide', () => { if (S) save(); });
+
+/* ---------- Start ---------- */
+S = load();
+if (S) {
+  render();
+} else {
+  $('diff').value = 'medium';
+  newGame();
+}
+})();
+</script>
+</body>
+</html>
