@@ -1,2 +1,3 @@
-# Wizard
+# Games 
 Wizard
+Dos
