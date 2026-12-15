@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sudoku Duell</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{
+  --bg:#f4f5f7;--card:#fff;--text:#1f2430;--muted:#6b7280;--line:#c7ccd6;--thick:#1f2430;
+  --given:#e9ecf2;--rel:#eef2ff;--same:#dbe4ff;--sel:#bfd0ff;--accent:#3b6df0;--bad:#ffb4b4;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14161b;--card:#1d2027;--text:#e8eaf0;--muted:#9aa3b2;--line:#3a3f4b;--thick:#aab2c3;
+  --given:#272b34;--rel:#232a3d;--same:#2d3a5c;--sel:#3b4f85;--accent:#6e93ff;--bad:#7a2b2b;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{min-height:100vh;display:flex;justify-content:center;padding:16px}
+.wrap{width:100%;max-width:520px}
+h1{margin:4px 0 14px;font-size:1.6rem;text-align:center}
+.card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.08);margin-bottom:14px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:11px 12px;font-size:1rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:12px 16px;background:var(--accent);color:#fff;font-weight:600}
+button.sec{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.msg{min-height:1.2em;margin-top:10px;font-size:.9rem;color:#d33}
+.hint{font-size:.85rem;color:var(--muted);line-height:1.4}
+.hidden{display:none!important}
+.code{font-size:2.2rem;letter-spacing:.25em;text-align:center;font-weight:800;margin:6px 0}
+.plist{list-style:none;padding:0;margin:8px 0}
+.plist li{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.off{opacity:.45}
+.score{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+#board{display:grid;grid-template-columns:repeat(9,1fr);width:100%;aspect-ratio:1;border:2px solid var(--thick);border-radius:6px;overflow:hidden;background:var(--card);user-select:none}
+.cell{display:flex;align-items:center;justify-content:center;font-size:clamp(1rem,5.6vw,1.7rem);border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+.cell.c3{border-right:2px solid var(--thick)}
+.cell.r3{border-bottom:2px solid var(--thick)}
+.cell.c8{border-right:0}.cell.r8{border-bottom:0}
+.cell.given{background:var(--given);font-weight:700}
+.cell.rel{background:var(--rel)}
+.cell.given.rel{background:color-mix(in srgb,var(--given) 70%,var(--sel))}
+.cell.same{background:var(--same)}
+.cell.owned{background:color-mix(in srgb,var(--oc) 22%,var(--card));color:var(--oc);font-weight:700}
+.cell.sel{background:var(--sel)!important}
+.cell.bad{background:var(--bad)!important}
+#pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:12px}
+#pad button{padding:10px 0;font-size:1.25rem;position:relative;background:var(--card);color:var(--text);border:1px solid var(--line)}
+#pad button small{position:absolute;right:4px;bottom:1px;font-size:.55rem;color:var(--muted);font-weight:400}
+.sb{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:20px;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.1);font-size:.9rem}
+.chip.me{outline:2px solid var(--accent)}
+.chip b{font-variant-numeric:tabular-nums}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.overlay .card{max-width:380px;width:100%;margin:0}
+.rank{font-size:1.6rem;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧩 Sudoku Duell</h1>
+
+  <!-- MENÜ -->
+  <section id="s-menu" class="card">
+    <label for="name">Dein Name</label>
+    <input id="name" maxlength="14" placeholder="Name" autocomplete="off">
+    <div class="row" style="margin-top:14px"><button id="btn-create">Raum erstellen</button></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <label for="code">Raumcode</label>
+    <input id="code" maxlength="5" placeholder="z. B. K7QXM" autocapitalize="characters" autocomplete="off">
+    <div class="row" style="margin-top:12px"><button id="btn-join" class="sec">Beitreten</button></div>
+    <div id="menu-msg" class="msg"></div>
+    <p class="hint">Alle Spieler lösen <b>dasselbe</b> Sudoku gleichzeitig. Richtige Zahl: <b>+1 Punkt</b> und das Feld gehört dir. Falsche Zahl: <b>−1 Punkt</b>. Wer am Ende die meisten Punkte hat, gewinnt.</p>
+  </section>
+
+  <!-- LOBBY -->
+  <section id="s-lobby" class="card hidden">
+    <div class="hint" style="text-align:center">Raumcode – gib ihn deinen Mitspielern</div>
+    <div class="code" id="lobby-code">-----</div>
+    <div class="row"><button class="sec" id="btn-copy">Einladungslink kopieren</button></div>
+    <h3 style="margin:18px 0 0">Spieler</h3>
+    <ul class="plist" id="lobby-players"></ul>
+    <div id="host-controls">
+      <label for="diff">Schwierigkeit</label>
+      <select id="diff"><option value="easy">Leicht</option><option value="medium" selected>Mittel</option><option value="hard">Schwer</option></select>
+      <div class="row" style="margin-top:14px"><button id="btn-start">Spiel starten</button></div>
+    </div>
+    <p id="wait-host" class="hint hidden" style="text-align:center">Warte, bis der Host das Spiel startet …</p>
+    <div id="lobby-msg" class="msg"></div>
+  </section>
+
+  <!-- SPIEL -->
+  <section id="s-game" class="hidden">
+    <div class="sb" id="scoreboard"></div>
+    <div id="board"></div>
+    <div id="pad"></div>
+    <div id="game-msg" class="msg"></div>
+  </section>
+</div>
+
+<div id="over" class="overlay hidden">
+  <div class="card">
+    <div class="rank" id="over-title">🏆</div>
+    <ul class="plist" id="over-list"></ul>
+    <div class="row" id="over-host"><button id="btn-again">Neue Runde</button></div>
+    <p class="hint hidden" id="over-wait" style="text-align:center">Warte auf den Host …</p>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const COLORS = ['#e6194b','#3b82f6','#16a34a','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#84cc16'];
+const MAX_PLAYERS = 8;
+const CLUES = { easy: 38, medium: 32, hard: 27 };
+
+let peer = null, isHost = false, myId = null, hostConn = null;
+let conns = {};            // nur Host: peerId -> DataConnection
+let solution = [];         // nur Host
+let selected = -1, flashIdx = -1;
+let S = { phase: 'menu', code: '', players: {}, puzzle: [], board: [], owner: [] };
+
+/* ---------- Sudoku-Logik ---------- */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function ok(g,i,v){
+  const r=Math.floor(i/9), c=i%9;
+  for(let k=0;k<9;k++){ if(g[r*9+k]===v||g[k*9+c]===v) return false; }
+  const br=r-r%3, bc=c-c%3;
+  for(let a=0;a<3;a++) for(let b=0;b<3;b++) if(g[(br+a)*9+bc+b]===v) return false;
+  return true;
+}
+function fill(g){
+  const i=g.indexOf(0); if(i<0) return true;
+  for(const v of shuffle([1,2,3,4,5,6,7,8,9])){ if(ok(g,i,v)){ g[i]=v; if(fill(g)) return true; g[i]=0; } }
+  return false;
+}
+function countSolutions(g,lim){
+  let best=-1,bc=10,bs=null;
+  for(let i=0;i<81;i++) if(!g[i]){
+    const c=[]; for(let v=1;v<=9;v++) if(ok(g,i,v)) c.push(v);
+    if(c.length<bc){ bc=c.length; best=i; bs=c; if(bc<=1) break; }
+  }
+  if(best<0) return 1;
+  let n=0;
+  for(const v of bs){ g[best]=v; n+=countSolutions(g,lim-n); g[best]=0; if(n>=lim) break; }
+  return n;
+}
+function generate(diff){
+  const sol=Array(81).fill(0); fill(sol);
+  const p=sol.slice(); let clues=81; const target=CLUES[diff]||32;
+  for(const i of shuffle([...Array(81).keys()])){
+    if(clues<=target) break;
+    const b=p[i]; p[i]=0;
+    if(countSolutions(p.slice(),2)!==1) p[i]=b; else clues--;
+  }
+  return { sol, puzzle:p };
+}
+
+/* ---------- Host-Logik ---------- */
+function pub(){ return { phase:S.phase, code:S.code, players:S.players, puzzle:S.puzzle, board:S.board, owner:S.owner }; }
+function broadcast(){
+  const m = { t:'state', s:pub() };
+  Object.values(conns).forEach(c => { if(c.open) c.send(m); });
+  render();
+}
+function addPlayer(id, name){
+  const used = Object.values(S.players).map(p=>p.color);
+  const color = COLORS.find(c=>!used.includes(c)) || COLORS[0];
+  S.players[id] = { name: (name||'Spieler').slice(0,14), color, score:0, mistakes:0, online:true };
+}
+function startGame(){
+  const diff = $('diff').value;
+  $('btn-start').disabled = true; $('btn-start').textContent = 'Erstelle Sudoku …';
+  setTimeout(() => {
+    const g = generate(diff);
+    solution = g.sol; S.puzzle = g.puzzle; S.board = g.puzzle.slice(); S.owner = Array(81).fill('');
+    Object.values(S.players).forEach(p => { p.score=0; p.mistakes=0; });
+    S.phase = 'play'; selected = -1;
+    $('btn-start').disabled = false; $('btn-start').textContent = 'Spiel starten';
+    broadcast();
+  }, 30);
+}
+function applyMove(pid, i, v){
+  if(S.phase!=='play' || !(i>=0&&i<81) || !(v>=1&&v<=9)) return;
+  if(S.board[i]) return;
+  const p = S.players[pid]; if(!p) return;
+  if(solution[i]===v){
+    S.board[i]=v; S.owner[i]=pid; p.score++;
+    if(S.board.every(x=>x)) S.phase='over';
+  } else {
+    p.score--; p.mistakes++;
+    if(pid==='H') flash(i); else if(conns[pid]&&conns[pid].open) conns[pid].send({t:'wrong',i});
+  }
+  broadcast();
+}
+function hostOnConnection(c){
+  c.on('data', d => {
+    if(!d || typeof d!=='object') return;
+    if(d.t==='join'){
+      if(!S.players[c.peer] && Object.keys(S.players).length>=MAX_PLAYERS){ c.send({t:'full'}); setTimeout(()=>c.close(),300); return; }
+      conns[c.peer]=c;
+      if(S.players[c.peer]) S.players[c.peer].online=true; else addPlayer(c.peer, String(d.name||''));
+      broadcast();
+    } else if(d.t==='move'){
+      applyMove(c.peer, d.i|0, d.v|0);
+    }
+  });
+  c.on('close', () => {
+    if(S.players[c.peer]) S.players[c.peer].online=false;
+    delete conns[c.peer]; broadcast();
+  });
+}
+function randCode(){
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s='';
+  for(let i=0;i<5;i++) s+=A[Math.floor(Math.random()*A.length)];
+  return s;
+}
+function createRoom(){
+  const name = $('name').value.trim() || 'Host';
+  localStorage.setItem('sudokuName', name);
+  isHost = true; myId = 'H';
+  $('menu-msg').textContent = 'Erstelle Raum …';
+  const attempt = () => {
+    const code = randCode();
+    peer = new Peer('sudokuduell-'+code);
+    peer.on('open', () => {
+      S = { phase:'lobby', code, players:{}, puzzle:[], board:[], owner:[] };
+      addPlayer('H', name);
+      broadcast();
+    });
+    peer.on('connection', hostOnConnection);
+    peer.on('error', e => {
+      if(e.type==='unavailable-id'){ peer.destroy(); attempt(); }
+      else $('menu-msg').textContent = 'Fehler: '+e.type;
+    });
+  };
+  attempt();
+}
+
+/* ---------- Client-Logik ---------- */
+function joinRoom(){
+  const name = $('name').value.trim() || 'Spieler';
+  const code = $('code').value.trim().toUpperCase();
+  if(code.length!==5){ $('menu-msg').textContent='Bitte den 5-stelligen Raumcode eingeben.'; return; }
+  localStorage.setItem('sudokuName', name);
+  isHost = false; $('menu-msg').textContent = 'Verbinde …';
+  peer = new Peer();
+  const timeout = setTimeout(()=>{ if(S.phase==='menu') $('menu-msg').textContent='Keine Antwort – Raumcode prüfen.'; }, 12000);
+  peer.on('open', id => {
+    myId = id;
+    hostConn = peer.connect('sudokuduell-'+code, { reliable:true });
+    hostConn.on('open', () => hostConn.send({ t:'join', name }));
+    hostConn.on('data', d => {
+      if(d.t==='state'){ clearTimeout(timeout); S=d.s; render(); }
+      else if(d.t==='wrong'){ flash(d.i); }
+      else if(d.t==='full'){ $('menu-msg').textContent='Der Raum ist voll.'; }
+    });
+    hostConn.on('close', () => {
+      $('game-msg').textContent = $('lobby-msg').textContent = 'Verbindung zum Host verloren.';
+    });
+  });
+  peer.on('error', e => {
+    $('menu-msg').textContent = e.type==='peer-unavailable' ? 'Raum nicht gefunden.' : 'Fehler: '+e.type;
+  });
+}
+
+/* ---------- Eingabe ---------- */
+function enter(v){
+  if(S.phase!=='play' || selected<0 || S.board[selected]) return;
+  if(isHost) applyMove('H', selected, v);
+  else if(hostConn && hostConn.open) hostConn.send({ t:'move', i:selected, v });
+}
+function flash(i){
+  flashIdx=i; render();
+  setTimeout(()=>{ flashIdx=-1; render(); }, 600);
+}
+
+/* ---------- Rendering ---------- */
+const cells=[];
+(function build(){
+  const b=$('board');
+  for(let i=0;i<81;i++){
+    const d=document.createElement('div');
+    const r=Math.floor(i/9), c=i%9;
+    d.className='cell'; d.dataset.base='cell'+(c%3===2&&c!==8?' c3':'')+(r%3===2&&r!==8?' r3':'')+(c===8?' c8':'')+(r===8?' r8':'');
+    d.addEventListener('click',()=>{ selected=i; render(); });
+    b.appendChild(d); cells.push(d);
+  }
+  const pad=$('pad');
+  for(let v=1;v<=9;v++){
+    const bt=document.createElement('button'); bt.dataset.v=v; bt.innerHTML=v+'<small></small>';
+    bt.addEventListener('click',()=>enter(v)); pad.appendChild(bt);
+  }
+})();
+
+function show(id){ ['s-menu','s-lobby','s-game'].forEach(s=>$(s).classList.toggle('hidden', s!==id)); }
+function esc(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function sortedPlayers(){ return Object.entries(S.players).sort((a,b)=>b[1].score-a[1].score); }
+
+function render(){
+  if(S.phase==='menu') return;
+  if(S.phase==='lobby'){
+    show('s-lobby'); $('over').classList.add('hidden');
+    $('lobby-code').textContent=S.code;
+    $('lobby-players').innerHTML = Object.entries(S.players).map(([id,p])=>
+      `<li class="${p.online?'':'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${id===myId?' (du)':''}${id==='H'?' 👑':''}</li>`).join('');
+    $('host-controls').classList.toggle('hidden', !isHost);
+    $('wait-host').classList.toggle('hidden', isHost);
+    $('btn-start').disabled = false;
+    return;
+  }
+  show('s-game');
+  // Scoreboard
+  $('scoreboard').innerHTML = sortedPlayers().map(([id,p])=>
+    `<div class="chip ${id===myId?'me':''} ${p.online?'':'off'}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <b>${p.score}</b></div>`).join('');
+  // Grid
+  const sv = selected>=0 ? S.board[selected] : 0;
+  const sr = selected>=0 ? Math.floor(selected/9) : -1, sc = selected>=0 ? selected%9 : -1;
+  const counts = Array(10).fill(0);
+  cells.forEach((el,i)=>{
+    const v=S.board[i]||0; counts[v]++;
+    const r=Math.floor(i/9), c=i%9;
+    let cls=el.dataset.base;
+    if(S.puzzle[i]) cls+=' given';
+    if(S.owner[i] && S.players[S.owner[i]]){ cls+=' owned'; el.style.setProperty('--oc', S.players[S.owner[i]].color); }
+    if(selected>=0 && (r===sr||c===sc||(Math.floor(r/3)===Math.floor(sr/3)&&Math.floor(c/3)===Math.floor(sc/3)))) cls+=' rel';
+    if(sv && v===sv) cls+=' same';
+    if(i===selected) cls+=' sel';
+    if(i===flashIdx) cls+=' bad';
+    el.className=cls; el.textContent=v||'';
+  });
+  document.querySelectorAll('#pad button').forEach(bt=>{
+    const v=+bt.dataset.v, left=9-counts[v];
+    bt.disabled = left<=0 || S.phase!=='play';
+    bt.querySelector('small').textContent = left>0?left:'';
+  });
+  // Ende
+  if(S.phase==='over'){
+    const ranking=sortedPlayers();
+    const top=ranking[0][1].score;
+    const winners=ranking.filter(([,p])=>p.score===top);
+    const iWon=winners.some(([id])=>id===myId);
+    $('over-title').textContent = winners.length>1 ? '🤝 Unentschieden!' : (iWon?'🏆 Du hast gewonnen!':'🏆 '+winners[0][1].name+' gewinnt!');
+    $('over-list').innerHTML = ranking.map(([id,p],k)=>
+      `<li class="${p.online?'':'off'}"><span>${k+1}.</span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${id===myId?' (du)':''}<span class="score">${p.score} Pkt · ${p.mistakes} Fehler</span></li>`).join('');
+    $('over-host').classList.toggle('hidden',!isHost);
+    $('over-wait').classList.toggle('hidden',isHost);
+    $('over').classList.remove('hidden');
+  } else $('over').classList.add('hidden');
+}
+
+/* ---------- Events ---------- */
+$('btn-create').onclick=createRoom;
+$('btn-join').onclick=joinRoom;
+$('btn-start').onclick=()=>{ if(isHost) startGame(); };
+$('btn-again').onclick=()=>{ if(isHost){ S.phase='lobby'; broadcast(); } };
+$('btn-copy').onclick=()=>{
+  const url=location.href.split('?')[0].split('#')[0]+'?room='+S.code;
+  (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(
+    ()=>{$('lobby-msg').style.color='var(--accent)';$('lobby-msg').textContent='Link kopiert!';},
+    ()=>{$('lobby-msg').style.color='';$('lobby-msg').textContent=url;});
+};
+$('code').addEventListener('input',e=>{ e.target.value=e.target.value.toUpperCase(); });
+document.addEventListener('keydown',e=>{
+  if(S.phase!=='play' || e.target.tagName==='INPUT' || e.target.tagName==='SELECT') return;
+  if(/^[1-9]$/.test(e.key)){ enter(+e.key); return; }
+  const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(mv){
+    e.preventDefault();
+    if(selected<0) selected=40;
+    else if(!((mv===-1&&selected%9===0)||(mv===1&&selected%9===8)||(mv===-9&&selected<9)||(mv===9&&selected>71))) selected+=mv;
+    render();
+  }
+});
+
+// Start: Name merken, Raumcode aus URL übernehmen
+$('name').value = localStorage.getItem('sudokuName') || '';
+const urlRoom = new URLSearchParams(location.search).get('room');
+if(urlRoom) $('code').value = urlRoom.toUpperCase().slice(0,5);
+</script>
+</body>
+</html>
