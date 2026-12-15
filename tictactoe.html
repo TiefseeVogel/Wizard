@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic Tac Toe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --paper: #eef2f7;
+    --grid: #cfd9e6;
+    --ink: #1c2b4a;
+    --blue: #1f3fae;
+    --red: #cf2c47;
+    --line: #1c2b4a;
+    --win: rgba(31, 63, 174, .12);
+    --muted: #5b6b86;
+    --size: min(420px, calc(100vw - 32px));
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141c2c;
+      --grid: #223049;
+      --ink: #e6ecf7;
+      --blue: #7ea0ff;
+      --red: #ff7088;
+      --line: #e6ecf7;
+      --win: rgba(126, 160, 255, .16);
+      --muted: #93a3c0;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; margin: 0; }
+  body {
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: var(--ink);
+    font-family: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  main {
+    width: var(--size);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 2.6rem;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+  }
+  button, input {
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 2px solid var(--line);
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  .back {
+    align-self: flex-start;
+    display: inline-block;
+    font-size: 1.3rem;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--paper);
+    border: 2px solid var(--line);
+    border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+    padding: 4px 16px;
+  }
+  .back:hover { background: var(--win); }
+  .back:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .modes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .modes button, .reset, .online button {
+    font-size: 1.3rem;
+    padding: 4px 16px;
+  }
+  .modes button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  button:focus-visible, input:focus-visible, .cell:focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+  }
+  .online {
+    height: 6.2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    font-size: 1.3rem;
+  }
+  .online-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+  }
+  .online input {
+    width: 6rem;
+    font-size: 1.6rem;
+    text-align: center;
+    text-transform: uppercase;
+    padding: 2px 6px;
+  }
+  .code {
+    font-size: 2.6rem;
+    font-weight: 700;
+    letter-spacing: .2em;
+    line-height: 1;
+    padding-left: .2em;
+  }
+  .scores {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    text-align: center;
+    font-size: 1.35rem;
+  }
+  .scores b { display: block; font-size: 2.1rem; line-height: 1; }
+  .scores .x { color: var(--blue); }
+  .scores .o { color: var(--red); }
+  .scores .d { color: var(--muted); }
+  main { width: var(--size); }
+  .status {
+    height: 2.4rem;
+    white-space: nowrap;
+    line-height: 2.4rem;
+    text-align: center;
+    font-size: 1.9rem;
+    font-weight: 700;
+  }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    width: var(--size);
+    height: var(--size);
+    flex: none;
+  }
+  .cell {
+    position: relative;
+    background: transparent;
+    border: 0;
+    padding: 10px;
+    cursor: pointer;
+    border-right: 5px solid var(--line);
+    border-bottom: 5px solid var(--line);
+    border-radius: 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    opacity: 1;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cell:nth-child(3n) { border-right: 0; }
+  .cell:nth-child(n+7) { border-bottom: 0; }
+  .cell:disabled { cursor: default; opacity: 1; }
+  .cell.win { background: var(--win); }
+  .cell:not(:disabled):hover { background: var(--win); }
+  .cell svg { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); display: block; }
+  .mark path, .mark circle {
+    fill: none;
+    stroke-width: 9;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw .35s ease-out forwards;
+  }
+  .mark.x { stroke: var(--blue); }
+  .mark.o { stroke: var(--red); }
+  .mark path + path { animation-delay: .18s; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .reset { align-self: center; font-size: 1.5rem; }
+  .hidden { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .mark path, .mark circle { animation: none; stroke-dashoffset: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="https://tiefseevogel.github.io/Wizard/">← Zurück</a>
+  <h1>Tic Tac Toe</h1>
+
+  <div class="modes" role="group" aria-label="Spielmodus">
+    <button type="button" id="m-two" aria-pressed="true">Zu zweit</button>
+    <button type="button" id="m-easy" aria-pressed="false">Computer: leicht</button>
+    <button type="button" id="m-hard" aria-pressed="false">Computer: unschlagbar</button>
+    <button type="button" id="m-online" aria-pressed="false">Online (2 Handys)</button>
+  </div>
+
+  <div class="online hidden" id="online">
+    <div class="online-row" id="o-choose">
+      <button type="button" id="o-host">Raum erstellen</button>
+      <span>oder</span>
+      <input id="o-code" maxlength="4" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Raumcode">
+      <button type="button" id="o-join">Beitreten</button>
+    </div>
+    <div id="o-info"></div>
+  </div>
+
+  <div class="scores" aria-live="polite">
+    <div class="x"><b id="sx">0</b>X</div>
+    <div class="d"><b id="sd">0</b>Unentschieden</div>
+    <div class="o"><b id="so">0</b>O</div>
+  </div>
+
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="board" id="board"></div>
+
+  <button type="button" class="reset" id="reset">Neue Runde</button>
+</main>
+
+<script>
+(function () {
+  var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var PREFIX = "tictactoe-";
+
+  var mode = "two";          // two | easy | hard | online
+  var S;                     // Spielzustand
+  var role = null;           // online: "X" (Host) oder "O" (Gast)
+  var connected = false;
+  var peer = null, conn = null;
+  var computerTimer = null;
+
+  var boardEl = document.getElementById("board");
+  var statusEl = document.getElementById("status");
+  var onlineEl = document.getElementById("online");
+  var chooseEl = document.getElementById("o-choose");
+  var infoEl = document.getElementById("o-info");
+  var codeInput = document.getElementById("o-code");
+  var cells = [];
+
+  function freshState(scores, starter) {
+    return {
+      board: Array(9).fill(null), current: starter, over: false,
+      line: null, winner: null, scores: scores, starter: starter
+    };
+  }
+
+  function markSvg(p) {
+    if (p === "X") {
+      return '<svg viewBox="0 0 100 100" class="mark x" aria-hidden="true">' +
+        '<path d="M20 20 L80 80" pathLength="1"/><path d="M80 20 L20 80" pathLength="1"/></svg>';
+    }
+    return '<svg viewBox="0 0 100 100" class="mark o" aria-hidden="true">' +
+      '<circle cx="50" cy="50" r="32" pathLength="1"/></svg>';
+  }
+
+  function build() {
+    boardEl.innerHTML = "";
+    cells = [];
+    for (var i = 0; i < 9; i++) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "cell";
+      b.dataset.i = i;
+      b.dataset.m = "";
+      b.addEventListener("click", onCell);
+      boardEl.appendChild(b);
+      cells.push(b);
+    }
+  }
+
+  function winnerOf(b) {
+    for (var i = 0; i < LINES.length; i++) {
+      var l = LINES[i];
+      if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return { p: b[l[0]], line: l };
+    }
+    return null;
+  }
+
+  /* ---------- Darstellung ---------- */
+
+  function canMove(i) {
+    if (S.over || S.board[i]) return false;
+    if (mode === "two") return true;
+    if (mode === "online") return connected && S.current === role;
+    return S.current === "X";
+  }
+
+  function statusText() {
+    if (mode === "online") {
+      if (!connected) return "Noch kein Mitspieler";
+      if (S.over) {
+        if (S.winner === "D") return "Unentschieden";
+        return S.winner === role ? "Du gewinnst!" : "Dein Gegner gewinnt";
+      }
+      return S.current === role ? "Du bist dran (" + role + ")" : "Gegner ist dran (" + S.current + ")";
+    }
+    if (S.over) {
+      if (S.winner === "D") return "Unentschieden";
+      if (mode === "two") return S.winner + " gewinnt!";
+      return S.winner === "X" ? "Du gewinnst!" : "Der Computer gewinnt";
+    }
+    if (mode === "two") return S.current + " ist dran";
+    return S.current === "X" ? "Du bist dran (X)" : "Computer denkt nach …";
+  }
+
+  function render() {
+    for (var i = 0; i < 9; i++) {
+      var c = cells[i], m = S.board[i] || "";
+      if (c.dataset.m !== m) {
+        c.dataset.m = m;
+        c.innerHTML = m ? markSvg(m) : "";
+      }
+      c.disabled = !canMove(i);
+      c.classList.toggle("win", !!(S.line && S.line.indexOf(i) !== -1));
+      c.setAttribute("aria-label", "Feld " + (i + 1) + ", " + (m || "leer"));
+    }
+    document.getElementById("sx").textContent = S.scores.X;
+    document.getElementById("so").textContent = S.scores.O;
+    document.getElementById("sd").textContent = S.scores.D;
+
+    statusEl.textContent = statusText();
+    var col;
+    if (S.over) col = S.winner === "X" ? "var(--blue)" : S.winner === "O" ? "var(--red)" : "var(--muted)";
+    else if (mode === "online" && !connected) col = "var(--muted)";
+    else col = S.current === "X" ? "var(--blue)" : "var(--red)";
+    statusEl.style.color = col;
+
+    document.getElementById("reset").disabled = (mode === "online" && !connected);
+  }
+
+  /* ---------- Spiellogik ---------- */
+
+  function applyMove(i, player) {
+    S.board[i] = player;
+    var w = winnerOf(S.board);
+    if (w) {
+      S.over = true; S.winner = w.p; S.line = w.line; S.scores[w.p]++;
+    } else if (S.board.every(Boolean)) {
+      S.over = true; S.winner = "D"; S.scores.D++;
+    } else {
+      S.current = player === "X" ? "O" : "X";
+    }
+  }
+
+  function onCell(e) {
+    var i = +e.currentTarget.dataset.i;
+    if (!canMove(i)) return;
+
+    if (mode === "online") {
+      if (!conn || !connected) return;
+      if (role === "X") {          // Host entscheidet selbst
+        applyMove(i, "X");
+        sendState();
+        render();
+      } else {                     // Gast fragt beim Host an
+        conn.send({ t: "move", i: i });
+      }
+      return;
+    }
+
+    applyMove(i, S.current);
+    render();
+    if (mode !== "two" && !S.over && S.current === "O") {
+      computerTimer = setTimeout(computerMove, 450);
+    }
+  }
+
+  function newRound() {
+    clearTimeout(computerTimer);
+    if (mode === "online") {
+      if (!connected) return;
+      if (role === "O") { conn.send({ t: "again" }); return; }
+      hostNewRound();
+      return;
+    }
+    S = freshState(S.scores, "X");
+    render();
+  }
+
+  function hostNewRound() {
+    var starter = S.over ? (S.starter === "X" ? "O" : "X") : S.starter;
+    S = freshState(S.scores, starter);
+    sendState();
+    render();
+  }
+
+  /* ---------- Computer ---------- */
+
+  function computerMove() {
+    if (S.over || mode === "two" || mode === "online") return;
+    var i = mode === "easy" ? randomMove() : bestMove();
+    applyMove(i, "O");
+    render();
+  }
+
+  function emptyCells(b) {
+    var r = [];
+    for (var i = 0; i < 9; i++) if (!b[i]) r.push(i);
+    return r;
+  }
+
+  function randomMove() {
+    var e = emptyCells(S.board);
+    return e[Math.floor(Math.random() * e.length)];
+  }
+
+  function minimax(b, player, depth) {
+    var w = winnerOf(b);
+    if (w) return w.p === "O" ? 10 - depth : depth - 10;
+    var e = emptyCells(b);
+    if (!e.length) return 0;
+    var best = player === "O" ? -Infinity : Infinity;
+    for (var k = 0; k < e.length; k++) {
+      b[e[k]] = player;
+      var s = minimax(b, player === "O" ? "X" : "O", depth + 1);
+      b[e[k]] = null;
+      best = player === "O" ? Math.max(best, s) : Math.min(best, s);
+    }
+    return best;
+  }
+
+  function bestMove() {
+    var b = S.board, e = emptyCells(b), bestScore = -Infinity, moves = [];
+    e.forEach(function (i) {
+      b[i] = "O";
+      var s = minimax(b, "X", 1);
+      b[i] = null;
+      if (s > bestScore) { bestScore = s; moves = [i]; }
+      else if (s === bestScore) moves.push(i);
+    });
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  /* ---------- Online (WebRTC über PeerJS) ---------- */
+
+  function sendState() {
+    if (conn && connected) conn.send({ t: "state", s: S });
+  }
+
+  function cleanup() {
+    connected = false;
+    role = null;
+    try { if (conn) conn.close(); } catch (e) {}
+    try { if (peer) peer.destroy(); } catch (e) {}
+    conn = null;
+    peer = null;
+  }
+
+  function showChoose(msg) {
+    chooseEl.classList.remove("hidden");
+    infoEl.textContent = msg || "Ein Handy erstellt den Raum, das andere gibt den Code ein.";
+  }
+
+  function setupConn(c) {
+    conn = c;
+    c.on("data", function (d) {
+      if (!d) return;
+      if (d.t === "state" && role === "O") {
+        S = d.s;
+        render();
+      } else if (d.t === "move" && role === "X") {
+        var i = d.i;
+        if (!S.over && S.current === "O" && S.board[i] === null) {
+          applyMove(i, "O");
+          sendState();
+          render();
+        }
+      } else if (d.t === "again" && role === "X") {
+        hostNewRound();
+      }
+    });
+    c.on("close", function () {
+      if (!connected) return;
+      connected = false;
+      showChoose("Verbindung getrennt. Erstelle einen neuen Raum oder tritt einem bei.");
+      try { if (peer) peer.destroy(); } catch (e) {}
+      peer = null; conn = null; role = null;
+      render();
+    });
+  }
+
+  function hostRoom() {
+    if (typeof Peer === "undefined") { showChoose("Der Online-Modus braucht eine Internetverbindung."); return; }
+    cleanup();
+    var code = "";
+    for (var i = 0; i < 4; i++) code += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
+    role = "X";
+    S = freshState({ X: 0, O: 0, D: 0 }, "X");
+    chooseEl.classList.add("hidden");
+    infoEl.textContent = "Raum wird erstellt …";
+    render();
+
+    peer = new Peer(PREFIX + code);
+    peer.on("open", function () {
+      infoEl.innerHTML = 'Dein Code: <div class="code">' + code + '</div>Warte auf Mitspieler …';
+    });
+    peer.on("connection", function (c) {
+      if (conn) { c.close(); return; }
+      c.on("open", function () {
+        connected = true;
+        infoEl.innerHTML = 'Verbunden. Du bist <b>X</b> und beginnst.';
+        S = freshState({ X: 0, O: 0, D: 0 }, "X");
+        setupConn(c);
+        sendState();
+        render();
+      });
+    });
+    peer.on("error", function (err) {
+      if (err.type === "unavailable-id") { hostRoom(); return; }
+      cleanup();
+      showChoose("Verbindung fehlgeschlagen. Bitte noch einmal versuchen.");
+      render();
+    });
+  }
+
+  function joinRoom() {
+    var code = codeInput.value.trim().toUpperCase();
+    if (code.length !== 4) { showChoose("Bitte den 4-stelligen Code eingeben."); return; }
+    if (typeof Peer === "undefined") { showChoose("Der Online-Modus braucht eine Internetverbindung."); return; }
+    cleanup();
+    role = "O";
+    S = freshState({ X: 0, O: 0, D: 0 }, "X");
+    chooseEl.classList.add("hidden");
+    infoEl.textContent = "Verbinde …";
+    render();
+
+    peer = new Peer();
+    peer.on("open", function () {
+      var c = peer.connect(PREFIX + code, { reliable: true });
+      c.on("open", function () {
+        connected = true;
+        infoEl.innerHTML = 'Verbunden. Du bist <b>O</b>.';
+        setupConn(c);
+        render();
+      });
+    });
+    peer.on("error", function (err) {
+      var msg = err.type === "peer-unavailable"
+        ? "Raum nicht gefunden. Code prüfen und noch einmal versuchen."
+        : "Verbindung fehlgeschlagen. Bitte noch einmal versuchen.";
+      cleanup();
+      showChoose(msg);
+      render();
+    });
+  }
+
+  /* ---------- Modus-Wechsel ---------- */
+
+  function setMode(m) {
+    clearTimeout(computerTimer);
+    cleanup();
+    mode = m;
+    ["two", "easy", "hard", "online"].forEach(function (k) {
+      document.getElementById("m-" + k).setAttribute("aria-pressed", k === m ? "true" : "false");
+    });
+    S = freshState({ X: 0, O: 0, D: 0 }, "X");
+    if (m === "online") {
+      onlineEl.classList.remove("hidden");
+      showChoose();
+    } else {
+      onlineEl.classList.add("hidden");
+    }
+    render();
+  }
+
+  document.getElementById("m-two").addEventListener("click", function () { setMode("two"); });
+  document.getElementById("m-easy").addEventListener("click", function () { setMode("easy"); });
+  document.getElementById("m-hard").addEventListener("click", function () { setMode("hard"); });
+  document.getElementById("m-online").addEventListener("click", function () { setMode("online"); });
+  document.getElementById("o-host").addEventListener("click", hostRoom);
+  document.getElementById("o-join").addEventListener("click", joinRoom);
+  codeInput.addEventListener("keydown", function (e) { if (e.key === "Enter") joinRoom(); });
+  document.getElementById("reset").addEventListener("click", newRound);
+
+  build();
+  setMode("two");
+})();
+</script>
+</body>
+</html>
